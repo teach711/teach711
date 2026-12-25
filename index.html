@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>請假與代課系統</title>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background-color: #f1f5f9;
+      margin: 0;
+      padding: 16px;
+      color: #1e293b;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    h2 { margin-top: 0; font-size: 20px; color: #0f766e; text-align: center; }
+    .user-badge {
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      color: #0f766e;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    label { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 6px; color: #334155; }
+    input[type="date"], select {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 16px;
+      box-sizing: border-box;
+      background: #fff;
+    }
+    .period-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .period-btn {
+      padding: 10px 4px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      font-size: 13px;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+    }
+    .period-btn.active {
+      background: #0f766e;
+      color: #fff;
+      border-color: #0f766e;
+      font-weight: bold;
+    }
+    .submit-btn {
+      width: 100%;
+      padding: 14px;
+      margin-top: 22px;
+      background: #0f766e;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .submit-btn:disabled { background: #94a3b8; }
+    #status { margin-top: 12px; text-align: center; font-size: 14px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>📝 請假與代課填報</h2>
+    <div id="userBadge" class="user-badge">正在辨識您的 LINE 身分...</div>
+
+    <label>請假日期</label>
+    <input type="date" id="leaveDate">
+
+    <label>假別</label>
+    <select id="leaveType">
+      <option value="公假">公假</option>
+      <option value="事假">事假</option>
+      <option value="病假">病假</option>
+      <option value="身心調適假">身心調適假</option>
+      <option value="公費派代">公費派代</option>
+      <option value="補休">補休</option>
+      <option value="休假">休假</option>
+      <option value="喪假">喪假</option>
+      <option value="婚假">婚假</option>
+      <option value="公傷假">公傷假</option>
+    </select>
+
+    <label>節次（可複選，點「整天」會取消單節）</label>
+    <div class="period-grid" id="periodGrid">
+      <div class="period-btn" data-val="整天">整天</div>
+      <div class="period-btn" data-val="早自習">早自習</div>
+      <div class="period-btn" data-val="第1節">第1節</div>
+      <div class="period-btn" data-val="第2節">第2節</div>
+      <div class="period-btn" data-val="第3節">第3節</div>
+      <div class="period-btn" data-val="第4節">第4節</div>
+      <div class="period-btn" data-val="第5節">第5節</div>
+      <div class="period-btn" data-val="第6節">第6節</div>
+      <div class="period-btn" data-val="第7節">第7節</div>
+    </div>
+
+    <label>代課老師</label>
+    <select id="subTeacher">
+      <option value="未找">未找（請教學組協助）</option>
+    </select>
+
+    <button id="submitBtn" class="submit-btn" onclick="submitForm()" disabled>送出請假單</button>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const LIFF_ID = "2012921716-MtYH9wh5";
+    // ★ 請把下面這串換成您 Google Apps Script 的 /exec 部署網址
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyD4lZPlyCwOvPJIsKm02uoO383C42X3qiilZ7rAvL4eK1YxANZ0SsAIIxONKl8KNTu/exec";
+
+    let currentUserName = "";
+    let selectedPeriods = [];
+
+    // 預設填入今天日期（修正時區偏移）
+    const now = new Date();
+    const tzOffset = now.getTimezoneOffset() * 60000;
+    document.getElementById("leaveDate").value = new Date(now - tzOffset).toISOString().split("T")[0];
+
+    // 節次按鈕點選邏輯
+    document.querySelectorAll(".period-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const val = btn.dataset.val;
+        if (val === "整天") {
+          document.querySelectorAll(".period-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          selectedPeriods = ["整天"];
+        } else {
+          document.querySelector('.period-btn[data-val="整天"]').classList.remove("active");
+          selectedPeriods = selectedPeriods.filter(p => p !== "整天");
+          btn.classList.toggle("active");
+          if (btn.classList.contains("active")) {
+            selectedPeriods.push(val);
+          } else {
+            selectedPeriods = selectedPeriods.filter(p => p !== val);
+          }
+        }
+      });
+    });
+
+    async function initLiff() {
+      const badge = document.getElementById("userBadge");
+      try {
+        await liff.init({ liffId: LIFF_ID });
+        if (!liff.isLoggedIn()) {
+          liff.login();
+          return;
+        }
+        const profile = await liff.getProfile();
+
+        // 呼叫 GAS 後端 API 取得身分與名單
+        const resp = await fetch(`${GAS_API_URL}?action=getInit&uid=${encodeURIComponent(profile.userId)}`);
+        const res = await resp.json();
+
+        if (res.error) {
+          badge.innerText = "⚠️ " + res.error;
+          return;
+        }
+
+        const subSelect = document.getElementById("subTeacher");
+        (res.teacherList || []).forEach(name => {
+          const opt = document.createElement("option");
+          opt.value = name;
+          opt.textContent = name;
+          subSelect.appendChild(opt);
+        });
+
+        currentUserName = res.myName;
+        if (currentUserName) {
+          badge.innerText = `👋 ${currentUserName} 老師，您好！`;
+          document.getElementById("submitBtn").disabled = false;
+        } else {
+          badge.innerText = "⚠️ 尚未綁定姓名，請先回聊天室輸入您的全名";
+        }
+      } catch (err) {
+        badge.innerText = "⚠️ 啟動失敗：" + err.message;
+      }
+    }
+
+    async function submitForm() {
+      const leaveDate = document.getElementById("leaveDate").value;
+      const leaveType = document.getElementById("leaveType").value;
+      const subTeacher = document.getElementById("subTeacher").value;
+      const statusEl = document.getElementById("status");
+
+      if (!leaveDate || selectedPeriods.length === 0) {
+        statusEl.style.color = "#b91c1c";
+        statusEl.innerText = "請選擇日期與至少一個節次！";
+        return;
+      }
+
+      const btn = document.getElementById("submitBtn");
+      btn.disabled = true;
+      btn.innerText = "送出中...";
+      statusEl.innerText = "";
+
+      const order = ["整天", "早自習", "第1節", "第2節", "第3節", "第4節", "第5節", "第6節", "第7節"];
+      selectedPeriods.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+
+      const payload = {
+        applicantName: currentUserName,
+        leaveDate: leaveDate,
+        leaveType: leaveType,
+        periods: selectedPeriods.join(","),
+        subTeacher: subTeacher
+      };
+
+      try {
+        // 使用 text/plain 避開瀏覽器對 GAS 的 CORS 預檢限制
+        const resp = await fetch(GAS_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "submitLeave", payload: payload })
+        });
+        const res = await resp.json();
+
+        statusEl.style.color = res.ok ? "#0f766e" : "#b91c1c";
+        statusEl.innerText = res.msg;
+        btn.innerText = "送出請假單";
+        if (!res.ok) btn.disabled = false;
+      } catch (err) {
+        statusEl.style.color = "#b91c1c";
+        statusEl.innerText = "送出失敗：" + err.message;
+        btn.innerText = "送出請假單";
+        btn.disabled = false;
+      }
+    }
+
+    initLiff();
+  </script>
+</body>
+</html>
