@@ -34,7 +34,7 @@
       text-align: center;
     }
     label { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 6px; color: #334155; }
-    input[type="date"], select {
+    input[type="date"], input[type="text"], select {
       width: 100%;
       padding: 12px;
       border: 1px solid #cbd5e1;
@@ -42,6 +42,10 @@
       font-size: 16px;
       box-sizing: border-box;
       background: #fff;
+    }
+    #subSearch {
+      margin-bottom: 8px;
+      background: #f8fafc;
     }
     .period-grid {
       display: grid;
@@ -117,6 +121,7 @@
     </div>
 
     <label>代課老師</label>
+    <input type="text" id="subSearch" placeholder="🔍 輸入關鍵字搜尋代課老師..." oninput="filterSubTeachers()">
     <select id="subTeacher">
       <option value="未找">未找（請教學組協助）</option>
     </select>
@@ -127,11 +132,11 @@
 
   <script>
     const LIFF_ID = "2012921716-MtYH9wh5";
-    // ★ 請把下面這串換成您 Google Apps Script 的 /exec 部署網址
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyD4lZPlyCwOvPJIsKm02uoO383C42X3qiilZ7rAvL4eK1YxANZ0SsAIIxONKl8KNTu/exec";
 
     let currentUserName = "";
     let selectedPeriods = [];
+    let allTeacherNames = []; // 暫存完整代課老師名單供搜尋過濾
 
     // 預設填入今天日期（修正時區偏移）
     const now = new Date();
@@ -159,6 +164,32 @@
       });
     });
 
+    // 渲染代課老師下拉選單
+    function renderSubTeacherOptions(names, autoSelectSingle = false) {
+      const subSelect = document.getElementById("subTeacher");
+      subSelect.innerHTML = '<option value="未找">未找（請教學組協助）</option>';
+      names.forEach(name => {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = name;
+        subSelect.appendChild(opt);
+      });
+      if (autoSelectSingle && names.length === 1) {
+        subSelect.value = names[0];
+      }
+    }
+
+    // 搜尋框即時篩選邏輯
+    function filterSubTeachers() {
+      const q = document.getElementById("subSearch").value.trim().toLowerCase();
+      if (!q) {
+        renderSubTeacherOptions(allTeacherNames, false);
+        return;
+      }
+      const filtered = allTeacherNames.filter(name => name.toLowerCase().includes(q));
+      renderSubTeacherOptions(filtered, true);
+    }
+
     async function initLiff() {
       const badge = document.getElementById("userBadge");
       try {
@@ -178,13 +209,8 @@
           return;
         }
 
-        const subSelect = document.getElementById("subTeacher");
-        (res.teacherList || []).forEach(name => {
-          const opt = document.createElement("option");
-          opt.value = name;
-          opt.textContent = name;
-          subSelect.appendChild(opt);
-        });
+        allTeacherNames = res.teacherList || [];
+        renderSubTeacherOptions(allTeacherNames, false);
 
         currentUserName = res.myName;
         if (currentUserName) {
