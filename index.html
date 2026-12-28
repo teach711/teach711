@@ -114,7 +114,7 @@
 
     <label>假別</label>
     <select id="leaveType">
-     <option value="身心調適假">身心調適假</option>
+      <option value="身心調適假">身心調適假</option>
       <option value="公假-公費派代">公假-公費派代</option>
       <option value="公假-自費">公假-自費</option>
       <option value="公假進修">公假進修</option>
@@ -150,6 +150,7 @@
     <input type="text" id="subSearch" placeholder="🔍 輸入關鍵字搜尋代課老師..." oninput="filterSubTeachers()">
     <select id="subTeacher">
       <option value="未找">未找（請教學組協助）</option>
+      <option value="其他">其他</option>
     </select>
 
     <button id="submitBtn" class="submit-btn" onclick="submitForm()" disabled>送出請假單</button>
@@ -212,6 +213,12 @@
         opt.textContent = name;
         subSelect.appendChild(opt);
       });
+      // 在清單最後固定加上「其他」選項
+      const otherOpt = document.createElement("option");
+      otherOpt.value = "其他";
+      otherOpt.textContent = "其他";
+      subSelect.appendChild(otherOpt);
+
       if (autoSelectSingle && names.length === 1) {
         subSelect.value = names[0];
       }
