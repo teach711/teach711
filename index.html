@@ -90,6 +90,25 @@
     <h2>📝 請假與代課填報</h2>
     <div id="userBadge" class="user-badge">正在辨識您的 LINE 身分...</div>
 
+    <label>您的職務</label>
+    <select id="userRole" onchange="toggleClassInput()">
+      <option value="">請選擇職務</option>
+      <option value="一年級導師">一年級導師</option>
+      <option value="二年級導師">二年級導師</option>
+      <option value="三年級導師">三年級導師</option>
+      <option value="四年級導師">四年級導師</option>
+      <option value="五年級導師">五年級導師</option>
+      <option value="六年級導師">六年級導師</option>
+      <option value="行政人員">行政人員</option>
+      <option value="科任">科任</option>
+      <option value="資源班">資源班</option>
+    </select>
+
+    <div id="classWrap" style="display:none;">
+      <label>您的班級</label>
+      <input type="text" id="userClass" placeholder="例如：101導師">
+    </div>
+
     <label>請假日期</label>
     <input type="date" id="leaveDate">
 
@@ -142,6 +161,18 @@
     const now = new Date();
     const tzOffset = now.getTimezoneOffset() * 60000;
     document.getElementById("leaveDate").value = new Date(now - tzOffset).toISOString().split("T")[0];
+
+    // 依職務顯示或隱藏班級欄位
+    function toggleClassInput() {
+      const role = document.getElementById("userRole").value;
+      const classWrap = document.getElementById("classWrap");
+      if (role.includes("導師")) {
+        classWrap.style.display = "block";
+      } else {
+        classWrap.style.display = "none";
+        document.getElementById("userClass").value = "";
+      }
+    }
 
     // 節次按鈕點選邏輯
     document.querySelectorAll(".period-btn").forEach(btn => {
@@ -225,10 +256,20 @@
     }
 
     async function submitForm() {
+      const roleVal = document.getElementById("userRole").value;
+      const classVal = document.getElementById("userClass").value.trim();
+      const finalRole = classVal ? classVal : roleVal;
+
       const leaveDate = document.getElementById("leaveDate").value;
       const leaveType = document.getElementById("leaveType").value;
       const subTeacher = document.getElementById("subTeacher").value;
       const statusEl = document.getElementById("status");
+
+      if (!finalRole) {
+        statusEl.style.color = "#b91c1c";
+        statusEl.innerText = "請選擇您的職務！";
+        return;
+      }
 
       if (!leaveDate || selectedPeriods.length === 0) {
         statusEl.style.color = "#b91c1c";
@@ -246,6 +287,7 @@
 
       const payload = {
         applicantName: currentUserName,
+        role: finalRole,
         leaveDate: leaveDate,
         leaveType: leaveType,
         periods: selectedPeriods.join(","),
