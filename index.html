@@ -136,14 +136,14 @@
     <label>節次（可複選，點「整天」會取消單節）</label>
     <div class="period-grid" id="periodGrid">
       <div class="period-btn" data-val="整天">整天</div>
-      <div class="period-btn" data-val="早自習">早自習</div>
-      <div class="period-btn" data-val="第1節">第1節</div>
-      <div class="period-btn" data-val="第2節">第2節</div>
-      <div class="period-btn" data-val="第3節">第3節</div>
-      <div class="period-btn" data-val="第4節">第4節</div>
-      <div class="period-btn" data-val="第5節">第5節</div>
-      <div class="period-btn" data-val="第6節">第6節</div>
-      <div class="period-btn" data-val="第7節">第7節</div>
+      <div class="period-btn" data-val="早修">早自習</div>
+      <div class="period-btn" data-val="1">第1節</div>
+      <div class="period-btn" data-val="2">第2節</div>
+      <div class="period-btn" data-val="3">第3節</div>
+      <div class="period-btn" data-val="4">第4節</div>
+      <div class="period-btn" data-val="5">第5節</div>
+      <div class="period-btn" data-val="6">第6節</div>
+      <div class="period-btn" data-val="7">第7節</div>
     </div>
 
     <label>代課老師</label>
@@ -296,7 +296,7 @@
       btn.innerText = "送出中...";
       statusEl.innerText = "";
 
-      const order = ["整天", "早自習", "第1節", "第2節", "第3節", "第4節", "第5節", "第6節", "第7節"];
+      const order = ["整天", "早修", "1", "2", "3", "4", "5", "6", "7"];
       selectedPeriods.sort((a, b) => order.indexOf(a) - order.indexOf(b));
 
       const payload = {
@@ -304,7 +304,7 @@
         role: finalRole,
         leaveDate: leaveDate,
         leaveType: leaveType,
-        periods: selectedPeriods.join(","),
+        periods: selectedPeriods.join(", "),
         subTeacher: subTeacher
       };
 
