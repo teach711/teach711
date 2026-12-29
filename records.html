@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>我的代課紀錄查詢</title>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background-color: #f1f5f9;
+      margin: 0;
+      padding: 16px;
+      color: #1e293b;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    h2 { margin-top: 0; font-size: 20px; color: #0f766e; text-align: center; }
+    .user-badge {
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      color: #0f766e;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+    .filter-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .filter-row input[type="month"] {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 16px;
+      background: #fff;
+    }
+    .filter-row button {
+      padding: 10px 16px;
+      background: #0f766e;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+    th, td {
+      padding: 10px 6px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: center;
+    }
+    th {
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 600;
+    }
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .tag-pub { background: #dcfce7; color: #166534; }
+    .tag-self { background: #fef3c7; color: #92400e; }
+    .summary-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+    .summary-label { font-size: 12px; color: #64748b; margin-bottom: 4px; }
+    .summary-val { font-size: 18px; font-weight: bold; color: #0f766e; }
+    .note { font-size: 12px; color: #64748b; margin-top: 10px; text-align: center; }
+    .empty { text-align: center; color: #64748b; padding: 20px 0; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>📋 我的代課紀錄</h2>
+    <div id="userBadge" class="user-badge">正在辨識您的 LINE 身分...</div>
+
+    <div class="filter-row">
+      <input type="month" id="monthPicker">
+      <button onclick="loadRecords()">查詢</button>
+    </div>
+
+    <div id="tableWrap"></div>
+
+    <div class="summary-box">
+      <div>
+        <div class="summary-label">總日數</div>
+        <div class="summary-val" id="totDays">0</div>
+      </div>
+      <div>
+        <div class="summary-label">總節數</div>
+        <div class="summary-val" id="totLessons">0</div>
+      </div>
+      <div>
+        <div class="summary-label">預估鐘點費</div>
+        <div class="summary-val" id="totPay">$0</div>
+      </div>
+    </div>
+
+    <div class="note">※ 僅顯示本人紀錄，已自動排除取消代課項目；預估金額不含導師費，實際以出納核發為準。</div>
+  </div>
+
+  <script>
+    const LIFF_ID = "2012921716-MtYH9wh5";
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyD4lZPlyCwOvPJIsKm02uoO383C42X3qiilZ7rAvL4eK1YxANZ0SsAIIxONKl8KNTu/exec";
+
+    let currentUid = "";
+
+    // 預設帶入本月（YYYY-MM）
+    const now = new Date();
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    document.getElementById("monthPicker").value = ym;
+
+    async function initLiff() {
+      const badge = document.getElementById("userBadge");
+      try {
+        await liff.init({ liffId: LIFF_ID });
+        if (!liff.isLoggedIn()) {
+          liff.login();
+          return;
+        }
+        const profile = await liff.getProfile();
+        currentUid = profile.userId;
+        await loadRecords();
+      } catch (err) {
+        badge.innerText = "⚠️ 啟動失敗：" + err.message;
+      }
+    }
+
+    async function loadRecords() {
+      if (!currentUid) return;
+      const badge = document.getElementById("userBadge");
+      const wrap = document.getElementById("tableWrap");
+      const month = document.getElementById("monthPicker").value;
+
+      wrap.innerHTML = '<div class="empty">讀取中...</div>';
+
+      try {
+        const url = `${GAS_API_URL}?action=getMyRecords&uid=${encodeURIComponent(currentUid)}&month=${encodeURIComponent(month)}`;
+        const resp = await fetch(url);
+        const res = await resp.json();
+
+        if (res.error) {
+          badge.innerText = "⚠️ " + res.error;
+          wrap.innerHTML = "";
+          return;
+        }
+
+        badge.innerText = `👋 ${res.myName} 老師，這是您的紀錄`;
+
+        const records = res.records || [];
+        if (records.length === 0) {
+          wrap.innerHTML = '<div class="empty">此月份目前沒有代課紀錄</div>';
+        } else {
+          let html = `
+            <table>
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>節次</th>
+                  <th>公費/自費</th>
+                </tr>
+              </thead>
+              <tbody>
+          `;
+          records.forEach(r => {
+            const tagClass = r.payCategory === "公費" ? "tag-pub" : "tag-self";
+            html += `
+              <tr>
+                <td>${r.date}</td>
+                <td>${r.periods}</td>
+                <td><span class="tag ${tagClass}">${r.payCategory}</span></td>
+              </tr>
+            `;
+          });
+          html += `</tbody></table>`;
+          wrap.innerHTML = html;
+        }
+
+        const s = res.summary || { totalDays: 0, totalLessons: 0, estimatedPay: 0 };
+        document.getElementById("totDays").innerText = s.totalDays;
+        document.getElementById("totLessons").innerText = s.totalLessons;
+        document.getElementById("totPay").innerText = "$" + Number(s.estimatedPay).toLocaleString();
+      } catch (err) {
+        wrap.innerHTML = `<div class="empty">⚠️ 讀取失敗：${err.message}</div>`;
+      }
+    }
+
+    initLiff();
+  </script>
+</body>
+</html>
