@@ -265,21 +265,31 @@
           badge.innerText = "⚠️ 尚未綁定姓名，請先回聊天室輸入您的全名";
         }
       } catch (err) {
-        badge.innerText = "⚠️ 啟動失敗：" + err.message;
+        const msg = String(err && err.message ? err.message : err);
+
+        // ★ 防護：偵測到 access token 過期時，自動清除舊狀態並重新登入
+        if (msg.toLowerCase().includes("access token expired") || msg.toLowerCase().includes("token")) {
+          if (typeof liff !== "undefined" && liff.isLoggedIn()) {
+            liff.logout();
+          }
+          liff.login();
+          return;
+        }
+
+        badge.innerText = "⚠️ 啟動失敗：" + msg;
       }
     }
 
     async function submitForm() {
       const roleVal = document.getElementById("userRole").value;
       const classVal = document.getElementById("userClass").value.trim();
-      const finalRole = classVal ? classVal : roleVal;
 
       const leaveDate = document.getElementById("leaveDate").value;
       const leaveType = document.getElementById("leaveType").value;
       const subTeacher = document.getElementById("subTeacher").value;
       const statusEl = document.getElementById("status");
 
-      if (!finalRole) {
+      if (!roleVal) {
         statusEl.style.color = "#b91c1c";
         statusEl.innerText = "請選擇您的職務！";
         return;
@@ -301,7 +311,8 @@
 
       const payload = {
         applicantName: currentUserName,
-        role: finalRole,
+        role: roleVal,         // 大分類（寫入 D 欄）
+        roleDetail: classVal,  // 班級細項（由後端依職務分類寫入 J～N 欄）
         leaveDate: leaveDate,
         leaveType: leaveType,
         periods: selectedPeriods.join(", "),
