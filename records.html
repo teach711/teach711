@@ -151,7 +151,18 @@
         currentUid = profile.userId;
         await loadRecords();
       } catch (err) {
-        badge.innerText = "⚠️ 啟動失敗：" + err.message;
+        const msg = String(err && err.message ? err.message : err);
+
+        // ★ 防護：偵測到 access token 過期時，自動清除舊狀態並重新登入
+        if (msg.toLowerCase().includes("access token expired") || msg.toLowerCase().includes("token")) {
+          if (typeof liff !== "undefined" && liff.isLoggedIn()) {
+            liff.logout();
+          }
+          liff.login({ redirectUri: window.location.href });
+          return;
+        }
+
+        badge.innerText = "⚠️ 啟動失敗：" + msg;
       }
     }
 
